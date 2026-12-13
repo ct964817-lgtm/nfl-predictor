@@ -1,0 +1,9 @@
+streamlit
+pandas
+numpy
+nflreadpy
+xgboost
+scikit-learn
+joblib
+nfl-stadiums
+pyarrow
