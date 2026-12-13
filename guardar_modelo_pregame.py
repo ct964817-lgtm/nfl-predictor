@@ -5,19 +5,19 @@ import joblib
 import os
 from xgboost import XGBClassifier, XGBRegressor
 
-SEASONS = [2021, 2022, 2023, 2024]
+# ============================================
+# CONFIGURACIÓN (Actualizado a 2026)
+# ============================================
+SEASONS = [2022, 2023, 2024, 2025, 2026]
 OUTPUT_DIR = "modelos"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-# Cargar datos
+print("Cargando datos...")
 schedules = nfl.load_schedules(SEASONS).to_pandas()
-games = schedules[
-    (schedules['game_type'] == 'REG') & 
-    (schedules['home_score'].notna())
-].copy()
+
+games = schedules[(schedules['game_type'] == 'REG') & (schedules['home_score'].notna())].copy()
 games = games.sort_values('gameday').reset_index(drop=True)
 
-# Features acumulativas (sin leakage)
 for col in ['home_win_pct_pre', 'away_win_pct_pre', 'home_pd_pre', 'away_pd_pre']:
     games[col] = np.nan
 
@@ -48,10 +48,10 @@ games['home_win'] = (games['home_score'] > games['away_score']).astype(int)
 feature_cols = ['win_pct_diff', 'pd_diff', 'spread_line', 'total_line']
 games = games.dropna(subset=feature_cols)
 
-train = games[games['season'] < 2024]
+train = games[games['season'] < 2026]
+print(f"Train: {len(train)} partidos")
 
-clf = XGBClassifier(n_estimators=100, max_depth=3, learning_rate=0.05,
-                    eval_metric='logloss', random_state=42)
+clf = XGBClassifier(n_estimators=100, max_depth=3, learning_rate=0.05, eval_metric='logloss', random_state=42)
 clf.fit(train[feature_cols], train['home_win'])
 
 reg = XGBRegressor(n_estimators=100, max_depth=3, learning_rate=0.05, random_state=42)
