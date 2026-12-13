@@ -188,7 +188,7 @@ current_year = datetime.datetime.now().year
 latest_season = current_year - 1 if datetime.datetime.now().month <= 2 else current_year
 temporadas = list(range(latest_season, latest_season - 5, -1))
 season = st.sidebar.selectbox("Temporada", temporadas, index=0)
-week = st.sidebar.selectbox("Semana", list(range(1, 19)), index=13) # Index 13 = Semana 14
+week = st.sidebar.selectbox("Semana", list(range(1, 19)), index=13) 
 
 partidos_df, qbs_df, receptores_df, week_games = generar_predicciones(season, week)
 
@@ -207,25 +207,28 @@ else:
         st.dataframe(receptores_df.sort_values(['Equipo', 'Yardas Predichas'], ascending=[True, False]), use_container_width=True, hide_index=True)
         
     with tab4:
-        st.header("🧮 Calculadora de Valor vs. Casa de Apuestas")
-        st.write("Ingresa las líneas de la casa de apuestas para ver la probabilidad estimada por nuestro modelo y si hay valor.")
+        st.header("🧮 Calculadora de Valor")
+        st.write("Selecciona el equipo, el jugador, e ingresa la línea de la casa de apuestas.")
         
         tipo_apuesta = st.radio("¿Qué vas a apostar?", ["Yardas de Recepción", "Yardas de Pase (QB)", "Probabilidad de TD"], horizontal=True)
         
         if tipo_apuesta == "Yardas de Recepción":
-            col1, col2 = st.columns(2)
+            col1, col2, col3 = st.columns(3)
             with col1:
-                jugador = st.selectbox("Selecciona el Receptor", receptores_df['Jugador'].unique())
+                equipo = st.selectbox("Equipo", sorted(receptores_df['Equipo'].unique()))
             with col2:
-                linea_casa = st.number_input("Línea de la casa (Yardas)", min_value=0.0, value=50.0, step=0.5)
+                jugadores_equipo = receptores_df[receptores_df['Equipo'] == equipo]['Jugador'].unique()
+                jugador = st.selectbox("Jugador", jugadores_equipo)
+            with col3:
+                linea_casa = st.number_input("Línea (Yardas)", min_value=0.0, value=50.0, step=0.5)
                 
-            pred = receptores_df[receptores_df['Jugador'] == jugador].iloc[0]['Yardas Predichas']
+            pred = receptores_df[(receptores_df['Equipo'] == equipo) & (receptores_df['Jugador'] == jugador)].iloc[0]['Yardas Predichas']
             mae = 22.0 
             
             prob_over = 1 - norm.cdf(linea_casa, loc=pred, scale=mae)
             
             st.markdown("---")
-            st.subheader(f"Predicción para {jugador}")
+            st.subheader(f"Predicción para {jugador} ({equipo})")
             st.write(f"**Nuestra predicción:** {pred:.1f} yardas")
             st.write(f"**Línea de la casa:** {linea_casa} yardas")
             
@@ -237,19 +240,22 @@ else:
                 st.warning(f"⚖️ **Sin valor claro:** Probabilidad estimada OVER = {prob_over:.1%}")
 
         elif tipo_apuesta == "Yardas de Pase (QB)":
-            col1, col2 = st.columns(2)
+            col1, col2, col3 = st.columns(3)
             with col1:
-                jugador = st.selectbox("Selecciona el QB", qbs_df['QB'].unique())
+                equipo = st.selectbox("Equipo", sorted(qbs_df['Equipo'].unique()))
             with col2:
-                linea_casa = st.number_input("Línea de la casa (Yardas)", min_value=0.0, value=250.0, step=0.5)
+                jugadores_equipo = qbs_df[qbs_df['Equipo'] == equipo]['QB'].unique()
+                jugador = st.selectbox("QB", jugadores_equipo)
+            with col3:
+                linea_casa = st.number_input("Línea (Yardas)", min_value=0.0, value=250.0, step=0.5)
                 
-            pred = qbs_df[qbs_df['QB'] == jugador].iloc[0]['Yardas Predichas']
+            pred = qbs_df[(qbs_df['Equipo'] == equipo) & (qbs_df['QB'] == jugador)].iloc[0]['Yardas Predichas']
             mae = 45.0 
             
             prob_over = 1 - norm.cdf(linea_casa, loc=pred, scale=mae)
             
             st.markdown("---")
-            st.subheader(f"Predicción para {jugador}")
+            st.subheader(f"Predicción para {jugador} ({equipo})")
             st.write(f"**Nuestra predicción:** {pred:.1f} yardas")
             st.write(f"**Línea de la casa:** {linea_casa} yardas")
             
@@ -261,25 +267,28 @@ else:
                 st.warning(f"⚖️ **Sin valor claro:** Probabilidad estimada OVER = {prob_over:.1%}")
 
         elif tipo_apuesta == "Probabilidad de TD":
-            col1, col2 = st.columns(2)
+            col1, col2, col3 = st.columns(3)
             with col1:
-                jugador = st.selectbox("Selecciona el Jugador", receptores_df['Jugador'].unique())
+                equipo = st.selectbox("Equipo", sorted(receptores_df['Equipo'].unique()))
             with col2:
-                cuota_casa = st.number_input("Cuota de la casa (ej. +150 para Anytime TD)", min_value=100, value=150, step=10)
+                jugadores_equipo = receptores_df[receptores_df['Equipo'] == equipo]['Jugador'].unique()
+                jugador = st.selectbox("Jugador", jugadores_equipo)
+            with col3:
+                cuota_casa = st.number_input("Cuota (ej. +150)", min_value=100, value=150, step=10)
             
             if cuota_casa > 0:
                 prob_implicita = 100 / (cuota_casa + 100)
             else:
                 prob_implicita = abs(cuota_casa) / (abs(cuota_casa) + 100)
                 
-            pred_prob = receptores_df[receptores_df['Jugador'] == jugador].iloc[0]['Prob. TD']
+            pred_prob = receptores_df[(receptores_df['Equipo'] == equipo) & (receptores_df['Jugador'] == jugador)].iloc[0]['Prob. TD']
             
             st.markdown("---")
-            st.subheader(f"Predicción de TD para {jugador}")
+            st.subheader(f"Predicción de TD para {jugador} ({equipo})")
             st.write(f"**Nuestra probabilidad:** {pred_prob:.1%}")
             st.write(f"**Probabilidad implícita de la casa:** {prob_implicita:.1%} (Cuota {cuota_casa:+})")
             
             if pred_prob > prob_implicita + 0.05: 
-                st.success(f"💰 **¡Apuesta con valor!** Nuestro modelo es mucho más optimista que la casa.")
+                st.success(f"💰 **¡Apuesta con valor!** Nuestro modelo es más optimista que la casa.")
             else:
-                st.warning(f"⚖️ **Sin valor claro:** La casa está pagando menos de lo que nuestro modelo estima como justo.")
+                st.warning(f"⚖️ **Sin valor claro:** La casa paga menos de lo que nuestro modelo estima.")
