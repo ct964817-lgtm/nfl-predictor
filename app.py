@@ -4,8 +4,9 @@ import numpy as np
 import nflreadpy as nfl
 import joblib
 import datetime
+from scipy.stats import norm
 
-st.set_page_config(page_title="NFL Predictor", layout="wide")
+st.set_page_config(page_title="NFL Predictor 2026", layout="wide")
 st.title("🏈 Predictor NFL 2026")
 st.caption("Predicciones de partidos, QBs y receptores basadas en modelos XGBoost entrenados con datos históricos.")
 
@@ -114,7 +115,6 @@ def generar_predicciones(season, week):
             'Confianza en Favorito': f"{prob_fav:.1%}",
         })
         
-        # QB y receptores (lógica idéntica a predecir_semana_pregame.py)
         for team, opp, is_home in [(g['home_team'], g['away_team'], 1), (g['away_team'], g['home_team'], 0)]:
             team_current = hist_stats[(hist_stats['season'] == season) & (hist_stats['recent_team'] == team)]
             if len(team_current) == 0:
@@ -197,7 +197,7 @@ if partidos_df is None or len(partidos_df) == 0:
 else:
     st.subheader(f"Semana {week} de {season} — {len(partidos_df)} partidos")
     
-    tab1, tab2, tab3 = st.tabs(["📊 Partidos", "🏈 QBs", "🎯 Receptores"])
+    tab1, tab2, tab3, tab4 = st.tabs(["📊 Partidos", "🏈 QBs", "🎯 Receptores", "🧮 Calculadora de Valor"])
     
     with tab1:
         st.dataframe(partidos_df, use_container_width=True, hide_index=True)
@@ -205,12 +205,11 @@ else:
         st.dataframe(qbs_df.sort_values('Yardas Predichas', ascending=False), use_container_width=True, hide_index=True)
     with tab3:
         st.dataframe(receptores_df.sort_values(['Equipo', 'Yardas Predichas'], ascending=[True, False]), use_container_width=True, hide_index=True)
-        # Asegúrate de que esto esté alineado con los otros "with tab"
+        
     with tab4:
         st.header("🧮 Calculadora de Valor vs. Casa de Apuestas")
         st.write("Ingresa las líneas de la casa de apuestas para ver la probabilidad estimada por nuestro modelo y si hay valor.")
         
-        # Selector de mercado
         tipo_apuesta = st.radio("¿Qué vas a apostar?", ["Yardas de Recepción", "Yardas de Pase (QB)", "Probabilidad de TD"], horizontal=True)
         
         if tipo_apuesta == "Yardas de Recepción":
@@ -220,14 +219,9 @@ else:
             with col2:
                 linea_casa = st.number_input("Línea de la casa (Yardas)", min_value=0.0, value=50.0, step=0.5)
                 
-            # Obtener predicción
             pred = receptores_df[receptores_df['Jugador'] == jugador].iloc[0]['Yardas Predichas']
-            
-            # MAE aproximado del modelo de recepción (puedes ajustarlo según tu backtesting, ~22 yardas)
             mae = 22.0 
             
-            # Calcular probabilidad usando distribución normal (asumiendo errores normales)
-            from scipy.stats import norm
             prob_over = 1 - norm.cdf(linea_casa, loc=pred, scale=mae)
             
             st.markdown("---")
@@ -250,11 +244,8 @@ else:
                 linea_casa = st.number_input("Línea de la casa (Yardas)", min_value=0.0, value=250.0, step=0.5)
                 
             pred = qbs_df[qbs_df['QB'] == jugador].iloc[0]['Yardas Predichas']
-            
-            # MAE aproximado del modelo de QB (~45 yardas)
             mae = 45.0 
             
-            from scipy.stats import norm
             prob_over = 1 - norm.cdf(linea_casa, loc=pred, scale=mae)
             
             st.markdown("---")
@@ -274,10 +265,8 @@ else:
             with col1:
                 jugador = st.selectbox("Selecciona el Jugador", receptores_df['Jugador'].unique())
             with col2:
-                # Para TD, en lugar de yardas, la casa te da una cuota (ej. +150)
                 cuota_casa = st.number_input("Cuota de la casa (ej. +150 para Anytime TD)", min_value=100, value=150, step=10)
             
-            # Convertir cuota americana a probabilidad implícita
             if cuota_casa > 0:
                 prob_implicita = 100 / (cuota_casa + 100)
             else:
@@ -290,7 +279,7 @@ else:
             st.write(f"**Nuestra probabilidad:** {pred_prob:.1%}")
             st.write(f"**Probabilidad implícita de la casa:** {prob_implicita:.1%} (Cuota {cuota_casa:+})")
             
-            if pred_prob > prob_implicita + 0.05: # Exigimos al menos 5% de ventaja
+            if pred_prob > prob_implicita + 0.05: 
                 st.success(f"💰 **¡Apuesta con valor!** Nuestro modelo es mucho más optimista que la casa.")
             else:
-                st.warning(f"⚖️ **Sin valor claro:** La casa está pagando menos de lo que nuestro modelo estima como justo.")    
+                st.warning(f"⚖️ **Sin valor claro:** La casa está pagando menos de lo que nuestro modelo estima como justo.")
