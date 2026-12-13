@@ -205,3 +205,92 @@ else:
         st.dataframe(qbs_df.sort_values('Yardas Predichas', ascending=False), use_container_width=True, hide_index=True)
     with tab3:
         st.dataframe(receptores_df.sort_values(['Equipo', 'Yardas Predichas'], ascending=[True, False]), use_container_width=True, hide_index=True)
+        # Asegúrate de que esto esté alineado con los otros "with tab"
+    with tab4:
+        st.header("🧮 Calculadora de Valor vs. Casa de Apuestas")
+        st.write("Ingresa las líneas de la casa de apuestas para ver la probabilidad estimada por nuestro modelo y si hay valor.")
+        
+        # Selector de mercado
+        tipo_apuesta = st.radio("¿Qué vas a apostar?", ["Yardas de Recepción", "Yardas de Pase (QB)", "Probabilidad de TD"], horizontal=True)
+        
+        if tipo_apuesta == "Yardas de Recepción":
+            col1, col2 = st.columns(2)
+            with col1:
+                jugador = st.selectbox("Selecciona el Receptor", receptores_df['Jugador'].unique())
+            with col2:
+                linea_casa = st.number_input("Línea de la casa (Yardas)", min_value=0.0, value=50.0, step=0.5)
+                
+            # Obtener predicción
+            pred = receptores_df[receptores_df['Jugador'] == jugador].iloc[0]['Yardas Predichas']
+            
+            # MAE aproximado del modelo de recepción (puedes ajustarlo según tu backtesting, ~22 yardas)
+            mae = 22.0 
+            
+            # Calcular probabilidad usando distribución normal (asumiendo errores normales)
+            from scipy.stats import norm
+            prob_over = 1 - norm.cdf(linea_casa, loc=pred, scale=mae)
+            
+            st.markdown("---")
+            st.subheader(f"Predicción para {jugador}")
+            st.write(f"**Nuestra predicción:** {pred:.1f} yardas")
+            st.write(f"**Línea de la casa:** {linea_casa} yardas")
+            
+            if prob_over > 0.55:
+                st.success(f"📈 **Valor en el OVER:** Probabilidad estimada = {prob_over:.1%}")
+            elif prob_over < 0.45:
+                st.error(f"📉 **Valor en el UNDER:** Probabilidad estimada = {(1-prob_over):.1%}")
+            else:
+                st.warning(f"⚖️ **Sin valor claro:** Probabilidad estimada OVER = {prob_over:.1%}")
+
+        elif tipo_apuesta == "Yardas de Pase (QB)":
+            col1, col2 = st.columns(2)
+            with col1:
+                jugador = st.selectbox("Selecciona el QB", qbs_df['QB'].unique())
+            with col2:
+                linea_casa = st.number_input("Línea de la casa (Yardas)", min_value=0.0, value=250.0, step=0.5)
+                
+            pred = qbs_df[qbs_df['QB'] == jugador].iloc[0]['Yardas Predichas']
+            
+            # MAE aproximado del modelo de QB (~45 yardas)
+            mae = 45.0 
+            
+            from scipy.stats import norm
+            prob_over = 1 - norm.cdf(linea_casa, loc=pred, scale=mae)
+            
+            st.markdown("---")
+            st.subheader(f"Predicción para {jugador}")
+            st.write(f"**Nuestra predicción:** {pred:.1f} yardas")
+            st.write(f"**Línea de la casa:** {linea_casa} yardas")
+            
+            if prob_over > 0.55:
+                st.success(f"📈 **Valor en el OVER:** Probabilidad estimada = {prob_over:.1%}")
+            elif prob_over < 0.45:
+                st.error(f"📉 **Valor en el UNDER:** Probabilidad estimada = {(1-prob_over):.1%}")
+            else:
+                st.warning(f"⚖️ **Sin valor claro:** Probabilidad estimada OVER = {prob_over:.1%}")
+
+        elif tipo_apuesta == "Probabilidad de TD":
+            col1, col2 = st.columns(2)
+            with col1:
+                jugador = st.selectbox("Selecciona el Jugador", receptores_df['Jugador'].unique())
+            with col2:
+                # Para TD, en lugar de yardas, la casa te da una cuota (ej. +150)
+                cuota_casa = st.number_input("Cuota de la casa (ej. +150 para Anytime TD)", min_value=100, value=150, step=10)
+            
+            # Convertir cuota americana a probabilidad implícita
+            if cuota_casa > 0:
+                prob_implicita = 100 / (cuota_casa + 100)
+            else:
+                prob_implicita = abs(cuota_casa) / (abs(cuota_casa) + 100)
+                
+            pred_prob = receptores_df[receptores_df['Jugador'] == jugador].iloc[0]['Prob. TD']
+            
+            st.markdown("---")
+            st.subheader(f"Predicción de TD para {jugador}")
+            st.write(f"**Nuestra probabilidad:** {pred_prob:.1%}")
+            st.write(f"**Probabilidad implícita de la casa:** {prob_implicita:.1%} (Cuota {cuota_casa:+})")
+            
+            if pred_prob > prob_implicita + 0.05: # Exigimos al menos 5% de ventaja
+                st.success(f"💰 **¡Apuesta con valor!** Nuestro modelo es mucho más optimista que la casa.")
+            else:
+                st.warning(f"⚖️ **Sin valor claro:** La casa está pagando menos de lo que nuestro modelo estima como justo.")    
